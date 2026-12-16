@@ -1,28 +1,31 @@
 resource "aws_vpc" "main" {
-  cidr_block = "10.0.0.0/16"
+  cidr_block           = var.vpc_cidr
+  enable_dns_support   = true
+  enable_dns_hostnames = true
 
-  tags = {
-    Name = "TerraWeek-VPC"
-  }
+  tags = merge(var.extra_tags, local.common_tags, {
+    Name = "${local.name_prefix}-vpc"
+  })
 }
 
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
-  cidr_block              = "10.0.1.0/24"
+  cidr_block              = var.subnet_cidr
   map_public_ip_on_launch = true
+  availability_zone       = data.aws_availability_zones.available.names[0]
 
-  tags = {
-    Name = "TerraWeek-Public-Subnet"
-  }
+  tags = merge(var.extra_tags, local.common_tags, {
+    Name = "${local.name_prefix}-subnet"
+  })
 }
 
 
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
 
-  tags = {
-    Name = "TerraWeek-IGW"
-  }
+  tags = merge(var.extra_tags, local.common_tags, {
+    Name = "${local.name_prefix}-igw"
+  })
 }
 
 resource "aws_route_table" "public" {
@@ -30,13 +33,13 @@ resource "aws_route_table" "public" {
 
   # Route internet-bound traffic through the Internet Gateway
   route {
-    cidr_block = "0.0.0.0/0"
+    cidr_block = var.public_cidr
     gateway_id = aws_internet_gateway.igw.id
   }
 
-  tags = {
-    Name = "TerraWeek-Public-RT"
-  }
+  tags = merge(var.extra_tags, local.common_tags, {
+    Name = "${local.name_prefix}-public-rt"
+  })
 }
 
 resource "aws_route_table_association" "public_association" {
@@ -46,63 +49,61 @@ resource "aws_route_table_association" "public_association" {
 
 
 resource "aws_security_group" "main" {
-  name        = "terraweek-sg"
-  description = "Security group for TerraWeek EC2 instance"
+  name        = "${local.name_prefix}-sg"
+  description = "Security group for ${local.name_prefix}"
   vpc_id      = aws_vpc.main.id
 
-  tags = {
-    Name = "TerraWeek-SG"
+  tags = merge(var.extra_tags, local.common_tags, {
+    Name = "${local.name_prefix}-sg"
+  })
+}
+
+resource "aws_vpc_security_group_ingress_rule" "allow_ports" {
+  for_each = {
+    for port in var.allowed_ports : tostring(port) => port
   }
-}
 
-resource "aws_vpc_security_group_ingress_rule" "allow_ssh" {
   security_group_id = aws_security_group.main.id
-  cidr_ipv4         = "103.248.73.76/32"
-  from_port         = 22
-  ip_protocol       = "tcp"
-  to_port           = 22
-  description       = "SSH from my public IP"
-}
 
-resource "aws_vpc_security_group_ingress_rule" "allow_http" {
-  security_group_id = aws_security_group.main.id
-  cidr_ipv4         = "0.0.0.0/0"
-  from_port         = 80
-  ip_protocol       = "tcp"
-  to_port           = 80
-  description       = "HTTP from the internet"
+  cidr_ipv4 = each.value == 22 ? var.ssh_cidr : var.public_cidr
+
+  from_port   = each.value
+  to_port     = each.value
+  ip_protocol = "tcp"
+
+  description = each.value == 22 ? "SSH from configured IP" : "Public TCP port"
+
 }
 
 resource "aws_vpc_security_group_egress_rule" "allow_all_outbound" {
   security_group_id = aws_security_group.main.id
-  cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1" # semantically equivalent to all ports
-  description       = "Allow all outbound traffic"
+  cidr_ipv4         = var.public_cidr
+  ip_protocol       = "-1"
+
+  description = "Allow all outbound traffic"
 }
 
 resource "aws_instance" "main" {
-  ami                         = "ami-03bdb1b129bc4e668"
-  instance_type               = "t2.micro"
+  ami                         = data.aws_ami.amazon_linux.id
+  instance_type               = var.instance_type
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.main.id]
   associate_public_ip_address = true
 
-  tags = {
-    Name = "TerraWeek-Server-Updated"
-  }
+  tags = merge(var.extra_tags, local.common_tags, {
+    Name = "${local.name_prefix}-server"
+  })
 
   lifecycle {
     create_before_destroy = true
-    ignore_changes        = [tags]
   }
 
 }
 
 resource "aws_s3_bucket" "app_logs" {
-  bucket     = "terraweek-app-logs-20261215-7k3m9q"
+  bucket     = "${local.name_prefix}-app-logs"
   depends_on = [aws_instance.main]
-  tags = {
-    Name        = "TerraWeek-App-Logs"
-    Environment = "Lab"
-  }
+  tags = merge(var.extra_tags, local.common_tags, {
+    Name = "${local.name_prefix}-app-logs"
+  })
 }

@@ -162,4 +162,9 @@ Commit `.tf` files, `.terraform.lock.hcl`, the DOT graph, and screenshots. Never
 
 ## Screenshots
 
-Screenshots are stored in [`../screenshots/day-62/`](../screenshots/day-62/). The planned `09-security-group-ec2-plan.png` screenshot was not present in the final screenshot folder; the later Security Group apply and CLI verification screenshots are available.
+Screenshots are stored outside this Terraform project directory:
+
+- Day 62: [`../screenshots/day-62/`](../screenshots/day-62/)
+- Day 63: [`../screenshots/day-63/`](../screenshots/day-63/)
+
+Day 63 contains 16 captured screenshots. Screenshots 08–10 were not captured and are intentionally omitted.

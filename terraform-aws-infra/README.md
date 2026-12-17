@@ -160,11 +160,69 @@ The repository `.gitignore` excludes:
 
 Commit `.tf` files, `.terraform.lock.hcl`, the DOT graph, and screenshots. Never commit Terraform state, local credentials, or secret variable files.
 
+## Day 64 – Terraform State Management and Remote Backends
+
+This lab explores Terraform state management, remote backends, state locking, resource import, state manipulation, and drift detection.
+
+### Remote S3 backend
+
+Migrated Terraform state from local storage to an Amazon S3 backend.
+
+| Setting | Configuration |
+|---|---|
+| Backend | S3 |
+| S3 bucket | `terraweek-state-aniruddha-20261217-6f2a9c` |
+| State key | `dev/terraform.tfstate` |
+| AWS region | `ap-south-1` |
+| Encryption | SSE-S3 |
+| Versioning | Enabled |
+| State locking | S3-native lock file |
+
+The final `backend.tf` uses S3-native locking with:
+
+```hcl
+use_lockfile = true
+```
+
+The lab also tested DynamoDB locking and dual locking (S3 + DynamoDB). The legacy DynamoDB lock table was deleted after testing.
+
+**Important:** The S3 backend bucket is intentionally retained after the lab cleanup because it stores the remote Terraform state. Update the backend configuration when reusing this project with a different AWS account or bucket.
+
+### Concepts demonstrated
+
+- **Local and remote state:** Migrated local Terraform state to an S3 backend using `terraform init -migrate-state`.
+- **State locking:** Tested DynamoDB locking, S3-native locking, and dual locking to prevent concurrent Terraform operations.
+- **State inspection:** Used `terraform state list` and `terraform state show` to inspect managed resources.
+- **Resource import:** Imported an existing S3 bucket into Terraform using `terraform import`.
+- **State movement:** Used `terraform state mv` to change a resource's address without recreating it.
+- **State removal:** Used `terraform state rm` to remove a resource from Terraform state without deleting the actual AWS resource.
+- **Drift detection:** Manually changed an EC2 Name tag in AWS and used `terraform plan` to detect the difference.
+- **Drift reconciliation:** Used `terraform apply` to restore the configuration's desired tag value.
+
+### Cleanup
+
+Destroyed all 13 managed infrastructure resources created or imported during the lab.
+
+Verified that:
+- Terraform's managed infrastructure state was empty.
+- The remote S3 backend bucket remained available.
+- The S3 state object remained in the backend.
+- The legacy DynamoDB lock table was deleted.
+- S3-native state locking remained configured.
+
+The backend bucket is deliberately excluded from the Terraform-managed resources because it is used to store the remote state.
+
+### Import reference
+
+The `import.tf` file is retained as a commented-out example of importing an existing S3 bucket. Uncomment and update it when practising resource imports again.
+
 ## Screenshots
 
 Screenshots are stored outside this Terraform project directory:
 
 - Day 62: [`../screenshots/day-62/`](../screenshots/day-62/)
 - Day 63: [`../screenshots/day-63/`](../screenshots/day-63/)
+- Day 64: [../screenshots/day-64/](../screenshots/day-64/)
 
 Day 63 contains 16 captured screenshots. Screenshots 08–10 were not captured and are intentionally omitted.
+Day 64 contains 50 captured screenshots documenting the practical exercises.
